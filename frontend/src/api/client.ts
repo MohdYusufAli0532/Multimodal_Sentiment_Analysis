@@ -9,6 +9,8 @@ const api = axios.create({
       },
 });
 
+// ── Interfaces ──────────────────────────────────────
+
 export interface SentimentResponse {
       sentiment: string;
       confidence: number;
@@ -52,6 +54,56 @@ export interface VideoResponse {
       }[];
 }
 
+// ── History / Analytics types ────────────────────────
+
+export interface SubResult {
+      modality: string;
+      sentiment: string;
+      confidence: number;
+}
+
+export interface AnalysisRecord {
+      id: number;
+      modality: string;
+      sentiment: string;
+      confidence: number;
+      input_preview: string;
+      reasoning_json: string;
+      created_at: string;
+      sub_results: SubResult[];
+}
+
+export interface HistoryResponse {
+      items: AnalysisRecord[];
+      total: number;
+}
+
+export interface SentimentCount {
+      sentiment: string;
+      count: number;
+}
+
+export interface ModalityCount {
+      modality: string;
+      count: number;
+}
+
+export interface AnalyticsSummary {
+      total_analyses: number;
+      avg_confidence: number;
+      sentiment_distribution: SentimentCount[];
+      modality_distribution: ModalityCount[];
+}
+
+export interface TrendPoint {
+      date: string;
+      positive: number;
+      negative: number;
+      neutral: number;
+}
+
+// ── Analysis endpoints ──────────────────────────────
+
 export const analyzeText = async (text: string): Promise<SentimentResponse> => {
       const response = await api.post<SentimentResponse>('/analyze/text', { text });
       return response.data;
@@ -61,9 +113,7 @@ export const analyzeAudio = async (file: File): Promise<SentimentResponse> => {
       const formData = new FormData();
       formData.append('file', file);
       const response = await api.post<SentimentResponse>('/analyze/audio', formData, {
-            headers: {
-                  'Content-Type': 'multipart/form-data',
-            },
+            headers: { 'Content-Type': 'multipart/form-data' },
       });
       return response.data;
 };
@@ -72,9 +122,7 @@ export const analyzeVision = async (file: File): Promise<SentimentResponse> => {
       const formData = new FormData();
       formData.append('file', file);
       const response = await api.post<SentimentResponse>('/analyze/vision', formData, {
-            headers: {
-                  'Content-Type': 'multipart/form-data',
-            },
+            headers: { 'Content-Type': 'multipart/form-data' },
       });
       return response.data;
 };
@@ -90,9 +138,7 @@ export const analyzeFused = async (
       if (imageFile) formData.append('image_file', imageFile);
 
       const response = await api.post<SentimentResponse>('/analyze/fused', formData, {
-            headers: {
-                  'Content-Type': 'multipart/form-data',
-            },
+            headers: { 'Content-Type': 'multipart/form-data' },
       });
       return response.data;
 };
@@ -101,11 +147,48 @@ export const analyzeVideo = async (file: File): Promise<VideoResponse> => {
       const formData = new FormData();
       formData.append('file', file);
       const response = await api.post<VideoResponse>('/analyze/video', formData, {
-            headers: {
-                  'Content-Type': 'multipart/form-data',
-            },
+            headers: { 'Content-Type': 'multipart/form-data' },
       });
       return response.data;
 };
+
+// ── History endpoints ───────────────────────────────
+
+export const fetchHistory = async (
+      skip = 0,
+      limit = 50,
+      modality?: string,
+): Promise<HistoryResponse> => {
+      const params: Record<string, any> = { skip, limit };
+      if (modality) params.modality = modality;
+      const response = await api.get<HistoryResponse>('/history', { params });
+      return response.data;
+};
+
+export const fetchAnalysis = async (id: number): Promise<AnalysisRecord> => {
+      const response = await api.get<AnalysisRecord>(`/history/${id}`);
+      return response.data;
+};
+
+export const deleteAnalysis = async (id: number): Promise<void> => {
+      await api.delete(`/history/${id}`);
+};
+
+// ── Analytics endpoints ─────────────────────────────
+
+export const fetchSummary = async (): Promise<AnalyticsSummary> => {
+      const response = await api.get<AnalyticsSummary>('/analytics/summary');
+      return response.data;
+};
+
+export const fetchTrends = async (days = 30): Promise<TrendPoint[]> => {
+      const response = await api.get<TrendPoint[]>('/analytics/trends', { params: { days } });
+      return response.data;
+};
+
+// ── Export endpoints ────────────────────────────────
+
+export const exportCsv = (): string => `${API_BASE_URL}/export/csv`;
+export const exportPdf = (): string => `${API_BASE_URL}/export/pdf`;
 
 export default api;

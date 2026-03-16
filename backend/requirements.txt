@@ -10,3 +10,6 @@ pillow
 opencv-python
 moviepy
 SpeechRecognition
+sqlalchemy[asyncio]
+aiosqlite
+fpdf2

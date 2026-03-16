@@ -1,12 +1,13 @@
 import * as React from "react"
+import { NavLink } from "react-router-dom"
 import { cn } from "@/lib/utils"
 import {
       BarChart2,
       History,
-      Database,
-      Settings,
+      PieChart,
+      GitCompare,
       Activity,
-      Box,
+      Settings,
       Sun,
       Moon
 } from "lucide-react"
@@ -20,10 +21,10 @@ export const LeftRail: React.FC<LeftRailProps> = ({ className }) => {
       const { theme, toggleTheme } = useTheme()
 
       const navItems = [
-            { icon: BarChart2, label: "Analyze", active: true },
-            { icon: History, label: "History", active: false },
-            { icon: Database, label: "Datasets", active: false },
-            { icon: Box, label: "Models", active: false },
+            { icon: BarChart2, label: "Analyze", to: "/" },
+            { icon: History, label: "History", to: "/history" },
+            { icon: PieChart, label: "Analytics", to: "/analytics" },
+            { icon: GitCompare, label: "Compare", to: "/compare" },
       ]
 
       return (
@@ -39,18 +40,22 @@ export const LeftRail: React.FC<LeftRailProps> = ({ className }) => {
                   {/* Nav Items */}
                   <div className="flex-1 py-6 flex flex-col gap-2 px-2">
                         {navItems.map((item) => (
-                              <button
+                              <NavLink
                                     key={item.label}
-                                    className={cn(
-                                          "flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm font-medium",
-                                          item.active
-                                                ? "bg-white/10 text-white"
-                                                : "text-gray-400 hover:text-white hover:bg-white/5"
-                                    )}
+                                    to={item.to}
+                                    end={item.to === "/"}
+                                    className={({ isActive }) =>
+                                          cn(
+                                                "flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm font-medium",
+                                                isActive
+                                                      ? "bg-white/10 text-white"
+                                                      : "text-gray-400 hover:text-white hover:bg-white/5"
+                                          )
+                                    }
                               >
                                     <item.icon className="h-5 w-5" />
                                     <span className="hidden md:block">{item.label}</span>
-                              </button>
+                              </NavLink>
                         ))}
                   </div>
 

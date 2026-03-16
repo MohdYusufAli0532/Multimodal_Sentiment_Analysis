@@ -1,6 +1,7 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from pydantic import BaseModel
 from typing import List, Dict, Optional
+from sqlalchemy.ext.asyncio import AsyncSession
 import logging
 
 from backend.src.models.text_model import predict_text_sentiment
@@ -12,6 +13,8 @@ from backend.src.utils.preprocessing import (
     transcribe_audio
 )
 from backend.src.config.settings import SENTIMENT_UNIFICATION
+from backend.database import get_db
+from backend.database import crud
 
 router = APIRouter(prefix="/analyze", tags=["Video Max Fusion"])
 logger = logging.getLogger(__name__)
@@ -31,14 +34,12 @@ class VideoResponse(BaseModel):
     math_breakdown: list = []
 
 @router.post("/video", response_model=VideoResponse)
-async def analyze_video(file: UploadFile = File(...)):
+async def analyze_video(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)):
     if not file.content_type.startswith("video/"):
         raise HTTPException(status_code=400, detail="File must be a video file")
     
     try:
-        # Read video bytes
         video_bytes = await file.read()
-        
         results = {}
         
         # 1. Audio and Text Analysis
@@ -46,11 +47,9 @@ async def analyze_video(file: UploadFile = File(...)):
         audio_bytes = extract_audio_from_video(video_bytes)
         
         if audio_bytes:
-            # Audio Sentiment
             audio_sentiment, audio_conf = predict_audio_sentiment(audio_bytes)
             results["audio"] = ModalityResult(sentiment=audio_sentiment, confidence=audio_conf)
             
-            # Text Sentiment (via Transcription)
             transcription = transcribe_audio(audio_bytes)
             if transcription and transcription.strip():
                 text_sentiment, text_conf, text_reasoning = predict_text_sentiment(transcription)
@@ -75,25 +74,19 @@ async def analyze_video(file: UploadFile = File(...)):
                 s, c = predict_vision_sentiment(frame)
                 vision_results.append((s, c))
             
-            # Aggregate Vision Results (Weighted Vote)
             sentiment_counts = {}
             for s, c in vision_results:
                 if s not in sentiment_counts:
                     sentiment_counts[s] = 0.0
                 sentiment_counts[s] += c
             
-            # Best vision sentiment is the one with highest accumulated confidence
             best_vision_sentiment = max(sentiment_counts.items(), key=lambda x: x[1])[0]
-            # Average confidence for that sentiment
-            # (Simplification: just take average of all frames for now or just set high?)
-            # Let's use the average confidence of the winning sentiment's frames
             winning_confs = [c for s, c in vision_results if s == best_vision_sentiment]
             avg_vision_conf = sum(winning_confs) / len(winning_confs) if winning_confs else 0.0
             
             results["vision"] = ModalityResult(sentiment=best_vision_sentiment, confidence=avg_vision_conf)
             
-        # 3. Fusion Logic (Directly implementing weighted voting here)
-        # Weights from fused_model.py: Text: 0.3, Audio: 0.35, Vision: 0.35
+        # 3. Fusion Logic
         weights = {"text": 0.3, "audio": 0.35, "vision": 0.35}
         
         final_scores = {}
@@ -105,7 +98,6 @@ async def analyze_video(file: UploadFile = File(...)):
             c = result.confidence
             w = weights.get(modality, 0.33)
             
-            # Map to unified sentiment
             unified_s = SENTIMENT_UNIFICATION.get(s, "Neutral")
             
             if unified_s not in final_scores:
@@ -126,13 +118,31 @@ async def analyze_video(file: UploadFile = File(...)):
             
         if final_scores:
             final_sentiment = max(final_scores.items(), key=lambda x: x[1])[0]
-            # Normalize confidence roughly
             final_confidence = final_scores[final_sentiment] / (total_weight_used if total_weight_used > 0 else 1.0)
-            final_confidence = min(final_confidence, 1.0) # Cap at 1.0
+            final_confidence = min(final_confidence, 1.0)
         else:
             final_sentiment = "Unknown"
             final_confidence = 0.0
-            
+
+        # Auto-save to database
+        sub_results = []
+        for modality_name, result in results.items():
+            sub_results.append({
+                "modality": modality_name,
+                "sentiment": result.sentiment,
+                "confidence": result.confidence,
+            })
+
+        await crud.save_analysis(
+            db,
+            modality="video",
+            sentiment=final_sentiment,
+            confidence=final_confidence,
+            input_preview=file.filename or "video_upload",
+            reasoning=math_breakdown,
+            sub_results=sub_results if sub_results else None,
+        )
+
         return VideoResponse(
             video_sentiment=final_sentiment,
             video_confidence=final_confidence,

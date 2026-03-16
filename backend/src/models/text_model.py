@@ -3,7 +3,6 @@ import numpy as np
 from scipy.special import softmax
 from backend.services.model_loader import model_loader
 from backend.src.config.settings import TEXT_MODEL_CONFIG
-from captum.attr import LayerIntegratedGradients
 
 def predict_text_sentiment(text: str):
     """
@@ -39,6 +38,7 @@ def predict_text_sentiment(text: str):
     # === Explainable AI (XAI) with Captum ===
     reasoning = []
     try:
+        from captum.attr import LayerIntegratedGradients
         # 1. Provide a wrapper for Captum to call the model
         def forward_func(inputs, attention_mask=None):
             return model(input_ids=inputs, attention_mask=attention_mask).logits
