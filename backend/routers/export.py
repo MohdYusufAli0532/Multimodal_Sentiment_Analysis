@@ -6,8 +6,8 @@ import io
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from backend.database import get_db
-from backend.database import crud
+from database import get_db
+from database import crud
 
 router = APIRouter(prefix="/export", tags=["Export"])
 

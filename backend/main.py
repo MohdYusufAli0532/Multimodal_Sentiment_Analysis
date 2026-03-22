@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
 
-from backend.database import init_db, close_db
+from database import init_db, close_db
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -40,7 +40,7 @@ app.add_middleware(
 async def root():
     return {"message": "Multimodal Sentiment Analysis API is running", "status": "ok"}
 
-from backend.routers import text, audio, vision, fused, video, history, analytics, export
+from routers import text, audio, vision, fused, video, history, analytics, export
 
 app.include_router(text.router)
 app.include_router(audio.router)

@@ -3,9 +3,9 @@ Analytics endpoints — summary stats and daily trends.
 """
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from backend.database import get_db
-from backend.database import crud
-from backend.database.schemas import AnalyticsSummary, TrendPoint
+from database import get_db
+from database import crud
+from database.schemas import AnalyticsSummary, TrendPoint
 from typing import List
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])

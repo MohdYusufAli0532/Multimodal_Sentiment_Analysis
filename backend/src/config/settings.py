@@ -3,7 +3,7 @@ TEXT_MODEL_CONFIG = {
     # The base model is what the tokenzier needs
     "base_model_name": "xlm-roberta-base",
     # The local path where our fine-tuned LoRA adapters are saved
-    "lora_path": "./models_weights/multilingual_6_emotions_lora",
+    "lora_path": "./models_weights/6class_xlmr_lora",
     "labels": [
         "sadness", "joy", "love", "anger", "fear", "surprise"
     ]

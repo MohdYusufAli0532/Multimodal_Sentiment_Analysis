@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from backend.src.models.text_model import predict_text_sentiment
-from backend.database import get_db
-from backend.database import crud
+from src.models.text_model import predict_text_sentiment
+from database import get_db
+from database import crud
 import logging
 
 router = APIRouter(prefix="/analyze", tags=["Text Analysis"])

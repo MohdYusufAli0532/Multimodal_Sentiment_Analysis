@@ -1,9 +1,9 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from backend.src.models.audio_model import predict_audio_sentiment
-from backend.database import get_db
-from backend.database import crud
+from src.models.audio_model import predict_audio_sentiment
+from database import get_db
+from database import crud
 import logging
 
 router = APIRouter(prefix="/analyze", tags=["Audio Analysis"])

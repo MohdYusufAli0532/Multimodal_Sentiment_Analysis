@@ -1,8 +1,8 @@
 import torch
 import numpy as np
 from scipy.special import softmax
-from backend.services.model_loader import model_loader
-from backend.src.utils.preprocessing import preprocess_audio_for_model
+from services.model_loader import model_loader
+from src.utils.preprocessing import preprocess_audio_for_model
 
 def predict_audio_sentiment(audio_bytes: bytes):
     """

@@ -1,9 +1,9 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from backend.src.models.vision_model import predict_vision_sentiment
-from backend.database import get_db
-from backend.database import crud
+from src.models.vision_model import predict_vision_sentiment
+from database import get_db
+from database import crud
 from PIL import Image
 import io
 import logging

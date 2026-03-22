@@ -143,10 +143,24 @@ export const AnalysisInput: React.FC<AnalysisInputProps> = ({ onAnalyze, loading
                               <Button
                                     onClick={handleSubmit}
                                     disabled={loading || (!text && !audioFile && !imageFile && !videoFile)}
-                                    className={cn("gap-2 transition-all", loading ? "opacity-80" : "")}
+                                    className={cn(
+                                          "gap-2 transition-all duration-300 shadow-lg shadow-primary/20",
+                                          "bg-gradient-to-r from-primary to-accent hover:from-primary/90 hover:to-accent/90",
+                                          "hover:scale-[1.02] active:scale-[0.98]",
+                                          loading ? "opacity-80 cursor-not-allowed" : ""
+                                    )}
                               >
-                                    {loading ? "Analyzing..." : "Run Analysis"}
-                                    {!loading && <Send className="h-4 w-4" />}
+                                    {loading ? (
+                                          <span className="flex items-center gap-2">
+                                                <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                                Analyzing...
+                                          </span>
+                                    ) : (
+                                          <>
+                                                Run Analysis
+                                                <Send className="h-4 w-4" />
+                                          </>
+                                    )}
                               </Button>
                         </div>
                   </div>

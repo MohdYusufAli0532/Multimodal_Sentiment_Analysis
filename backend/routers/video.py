@@ -4,17 +4,17 @@ from typing import List, Dict, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 import logging
 
-from backend.src.models.text_model import predict_text_sentiment
-from backend.src.models.audio_model import predict_audio_sentiment
-from backend.src.models.vision_model import predict_vision_sentiment
-from backend.src.utils.preprocessing import (
+from src.models.text_model import predict_text_sentiment
+from src.models.audio_model import predict_audio_sentiment
+from src.models.vision_model import predict_vision_sentiment
+from src.utils.preprocessing import (
     extract_frames_from_video,
     extract_audio_from_video,
     transcribe_audio
 )
-from backend.src.config.settings import SENTIMENT_UNIFICATION
-from backend.database import get_db
-from backend.database import crud
+from src.config.settings import SENTIMENT_UNIFICATION
+from database import get_db
+from database import crud
 
 router = APIRouter(prefix="/analyze", tags=["Video Max Fusion"])
 logger = logging.getLogger(__name__)

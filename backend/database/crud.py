@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, func, delete as sa_delete, case
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from backend.database.models import Analysis, ModalityResult
+from database.models import Analysis, ModalityResult
 
 
 # ── Save ─────────────────────────────────────────────

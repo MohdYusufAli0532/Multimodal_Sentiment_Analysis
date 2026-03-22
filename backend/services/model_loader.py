@@ -4,7 +4,11 @@ from transformers import AutoConfig, AutoModelForAudioClassification, AutoFeatur
 from transformers import AutoModelForImageClassification, AutoImageProcessor
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from peft import PeftModel, PeftConfig
-from backend.src.config.settings import AUDIO_MODEL_CONFIG, VISION_MODEL_CONFIG, TEXT_MODEL_CONFIG
+import os
+from src.config.settings import AUDIO_MODEL_CONFIG, VISION_MODEL_CONFIG, TEXT_MODEL_CONFIG
+
+# Ensure absolute paths are used for models to avoid CWD issues
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +59,7 @@ class ModelLoader:
             try:
                 logger.info("Loading Multilingual 6-Emotion Text Model (via LoRA)...")
                 base_model_name = TEXT_MODEL_CONFIG["base_model_name"]
-                lora_path = TEXT_MODEL_CONFIG["lora_path"]
+                lora_path = os.path.join(BASE_DIR, "models_weights", "6class_xlmr_lora")
                 
                 # We do not use AutoConfig for the base model during PEFT loading usually,
                 # we just instantiate the model and load the PEFT adapters.

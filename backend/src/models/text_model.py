@@ -1,8 +1,8 @@
 import torch
 import numpy as np
 from scipy.special import softmax
-from backend.services.model_loader import model_loader
-from backend.src.config.settings import TEXT_MODEL_CONFIG
+from services.model_loader import model_loader
+from src.config.settings import TEXT_MODEL_CONFIG
 
 def predict_text_sentiment(text: str):
     """

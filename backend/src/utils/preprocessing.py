@@ -16,7 +16,7 @@ except ImportError:
     Image = None
     np = None
 
-from backend.src.config.settings import (
+from src.config.settings import (
     IMAGE_TRANSFORMS,
     AUDIO_MODEL_CONFIG,
 )

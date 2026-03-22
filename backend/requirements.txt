@@ -13,3 +13,5 @@ SpeechRecognition
 sqlalchemy[asyncio]
 aiosqlite
 fpdf2
+peft
+captum

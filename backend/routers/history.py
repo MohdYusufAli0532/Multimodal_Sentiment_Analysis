@@ -4,9 +4,9 @@ History endpoints — list, detail, delete past analyses.
 from fastapi import APIRouter, HTTPException, Depends, Query
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from backend.database import get_db
-from backend.database import crud
-from backend.database.schemas import AnalysisOut, HistoryResponse
+from database import get_db
+from database import crud
+from database.schemas import AnalysisOut, HistoryResponse
 import logging
 import traceback
 

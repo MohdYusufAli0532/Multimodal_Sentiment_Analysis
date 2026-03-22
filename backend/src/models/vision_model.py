@@ -2,8 +2,8 @@ import torch
 import numpy as np
 from scipy.special import softmax
 from PIL import Image
-from backend.services.model_loader import model_loader
-from backend.src.utils.preprocessing import detect_and_preprocess_face
+from services.model_loader import model_loader
+from src.utils.preprocessing import detect_and_preprocess_face
 
 def predict_vision_sentiment(image, crop_tightness=0.0):
     """

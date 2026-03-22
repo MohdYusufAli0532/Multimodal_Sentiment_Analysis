@@ -1,7 +1,7 @@
-from backend.src.models.text_model import predict_text_sentiment
-from backend.src.models.audio_model import predict_audio_sentiment
-from backend.src.models.vision_model import predict_vision_sentiment
-from backend.src.config.settings import SENTIMENT_UNIFICATION
+from src.models.text_model import predict_text_sentiment
+from src.models.audio_model import predict_audio_sentiment
+from src.models.vision_model import predict_vision_sentiment
+from src.config.settings import SENTIMENT_UNIFICATION
 
 def predict_fused_sentiment(text=None, audio_bytes=None, image=None):
     """

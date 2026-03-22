@@ -4,7 +4,7 @@ SQLAlchemy ORM models for persisting analysis results.
 from sqlalchemy import Column, Integer, String, Float, Text, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
-from backend.database import Base
+from database import Base
 
 
 class Analysis(Base):

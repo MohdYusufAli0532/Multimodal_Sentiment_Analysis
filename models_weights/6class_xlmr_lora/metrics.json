@@ -1,0 +1,12 @@
+{
+  "accuracy": 0.8559322033898306,
+  "f1_macro": 0.835402891567928,
+  "model": "xlm-roberta-base",
+  "num_labels": 6,
+  "lora_r": 8,
+  "lora_alpha": 16,
+  "epochs": 5,
+  "train_size": 2200,
+  "val_size": 471,
+  "test_size": 472
+}

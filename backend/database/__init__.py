@@ -19,7 +19,7 @@ class Base(DeclarativeBase):
 
 async def init_db():
     """Create all tables on startup."""
-    from backend.database.models import Analysis, ModalityResult  # noqa: F401
+    from database.models import Analysis, ModalityResult  # noqa: F401
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
