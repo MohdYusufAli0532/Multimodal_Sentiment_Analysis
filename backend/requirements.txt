@@ -8,6 +8,7 @@ numpy
 scipy
 pillow
 opencv-python
+mediapipe
 moviepy
 SpeechRecognition
 sqlalchemy[asyncio]
@@ -15,3 +16,4 @@ aiosqlite
 fpdf2
 peft
 captum
+langdetect

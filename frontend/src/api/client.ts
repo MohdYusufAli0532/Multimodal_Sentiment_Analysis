@@ -68,7 +68,10 @@ export interface AnalysisRecord {
       sentiment: string;
       confidence: number;
       input_preview: string;
+      full_input_text: string | null;
+      input_file_path: string | null;
       reasoning_json: string;
+      user_corrected_label: string | null;
       created_at: string;
       sub_results: SubResult[];
 }
@@ -172,6 +175,11 @@ export const fetchAnalysis = async (id: number): Promise<AnalysisRecord> => {
 
 export const deleteAnalysis = async (id: number): Promise<void> => {
       await api.delete(`/history/${id}`);
+};
+
+export const correctLabel = async (id: number, correct_label: string): Promise<AnalysisRecord> => {
+      const response = await api.patch<AnalysisRecord>(`/history/${id}/correct`, { correct_label });
+      return response.data;
 };
 
 // ── Analytics endpoints ─────────────────────────────

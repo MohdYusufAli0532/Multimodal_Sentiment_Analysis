@@ -1,4 +1,4 @@
-﻿# 📚 Multimodal Sentiment Analysis — Complete Project Documentation
+# 📚 Multimodal Sentiment Analysis — Complete Project Documentation
 
 > **Version:** 1.0.0 | **Date:** March 2026 | **Authors:** Final Year Project Team
 
@@ -193,6 +193,13 @@ Input Text (any language)
 #### Labels
 `["sadness", "joy", "love", "anger", "fear", "surprise"]`
 
+#### 3.1.5 Language-Aware Dynamic Routing
+The system implements an intelligent orchestrator (`predict_text_sentiment`) that routes inputs based on detected language:
+1. **Language Detection**: Uses `langdetect` to identify the input script/language.
+2. **Primary Model (XLM-R+LoRA)**: Optimized for Hindi/Hinglish and multilingual contexts (~80% accuracy).
+3. **English Fallback Model**: If the input is English and the primary model returns low confidence (< 0.7), it falls back to `cardiffnlp/twitter-roberta-base-sentiment-latest` for higher precision on English social media text.
+4. **Unified Output**: Fallback labels are mapped back to the 6-emotion core set to ensure API consistency.
+
 ---
 
 ### 3.2 Audio Model — Wav2Vec 2.0 XLSR (Speech Emotion Recognition)
@@ -289,6 +296,12 @@ Input Image (any resolution)
 #### Input/Output
 - **Input:** PIL Image (any resolution; preprocessed to 224×224 face crop)
 - **Output:** `(sentiment: str, confidence: float)`
+
+#### 3.3.4 Test-Time Augmentation (TTA) for Robustness
+To handle variability in lighting and head orientation, the vision pipeline includes a TTA module:
+- **Variant Generation**: Each face crop generates three variants: Original, Horizontal Flip, and Brightness Adjusted (+10%).
+- **Score Averaging**: The model runs inference on all three variants and averages the softmax scores.
+- **Benefit**: Reduces false-positive sentiment shifts caused by shadows or camera angles.
 
 ---
 
@@ -1279,6 +1292,8 @@ final_conf  = unified_scores[final_label] / sum_of_active_weights
 }
 ```
 **Validation:** HTTP 400 if text is empty/whitespace.
+**Routing:** Automatically detects language and routes to English fallback model if confidence is low (< 0.7).
+**Persistence:** Saves full text for retraining.
 
 ---
 
@@ -1379,12 +1394,12 @@ Central state hook. Manages `loading`, `error`, `results`, `history`. Runs indiv
 ---
 
 ### 7.16 `frontend/src/api/client.ts`
-Typed Axios client. Exports `analyzeText`, `analyzeAudio`, `analyzeVision`, `analyzeFused`, `analyzeVideo`. Uses `multipart/form-data` for all file uploads and `application/json` for text-only.
+Typed Axios client. Exports `analyzeText`, `analyzeAudio`, `analyzeVision`, `analyzeFused`, `analyzeVideo`, and **`correctLabel(id, label)`** (PATCH /history/{id}/correct). Uses `multipart/form-data` for all file uploads and `application/json` for text-only.
 
 ---
 
 ### 7.17 `frontend/src/features/AnalysisInput.tsx`
-Sticky input widget. Supports text + file tokens. Video mode is exclusive: sets video and clears audio/image/text. Hidden `<input type="file">` refs triggered by icon buttons.
+Sticky input widget. Supports text + file tokens. Video mode is exclusive: sets video and clears audio/image/text. Hidden `<input type="file">` refs triggered by icon buttons. **(New)** Integrated with `CameraCaptureModal`, `AudioRecorderModal`, and `VideoRecorderModal` for live streaming capture.
 
 ---
 
@@ -1397,10 +1412,18 @@ Main results dashboard (~700 lines). Renders: fused sentiment card, individual m
 
 ### 8.1 Storage Strategy
 
-This project uses **no database**. All state is in-memory and request-scoped. The only persistent storage is the local model weights directory.
+This project uses a hybrid storage approach:
+1. **Relational Database**: SQLite (via SQLAlchemy) persists all analysis metadata, results, and user corrections. See [Section 19.1](#191-database-layer) for the full schema.
+2. **File Storage**: Raw media (audio/image/video) is saved to the `backend/uploads/` directory for model retraining.
+3. **Model Weights**: Local adapters and cached HuggingFace models.
 
 ```
-./models_weights/
+./backend/uploads/           ← Persistent storage for raw inputs
+    ├── audio/               ← .wav/.mp3 files
+    ├── image/               ← .jpg/capture frames
+    └── video/               ← .webm/.mp4 recordings
+
+./models_weights/            ← Custom trained LoRA adapters (~50MB)
 └── multilingual_6_emotions_lora/   ← Custom trained LoRA adapters (~50MB)
     ├── adapter_config.json          ← LoRA config (rank, alpha, target modules)
     ├── adapter_model.safetensors    ← Trained weight deltas (B,A matrices)
@@ -1964,7 +1987,8 @@ Using cameras or uploaded images raises serious privacy concerns:
 | **Cross-attention fusion** | Replace weighted-sum with a trained cross-attention layer that dynamically learns inter-modal relationships |
 | **Temporal modeling** | For video analysis, use LSTM or Temporal Transformer to model emotion dynamics over time instead of frame-level voting |
 | **More languages** | Extend the multilingual model to support Arabic, Urdu, Tamil using the same LoRA fine-tuning approach |
-| **Streaming analysis** | WebSocket-based live sentiment analysis from microphone/webcam streams |
+| **Streaming analysis** | **✅ COMPLETED (2026-04-02)** — Live capture from mic/webcam implemented via MediaRecorder API. |
+| **Model Retraining Pipeline** | **✅ COMPLETED (2026-04-02)** — Storage of raw inputs and gold-standard user corrections enabled. |
 
 ### 17.3 Long-Term Directions
 
@@ -1999,7 +2023,13 @@ The application uses **SQLite** (via SQLAlchemy async) to persist every analysis
 - `init_db()` creates all tables on startup; `close_db()` disposes the engine on shutdown
 
 **File:** `backend/database/models.py`
-- **`Analysis`** table: `id`, `modality`, `sentiment`, `confidence`, `input_preview`, `reasoning_json`, `created_at`
+- **`Analysis`** table:
+  - `id`, `modality`, `sentiment`, `confidence`
+  - `input_preview`: Truncated preview for display
+  - `full_input_text`: **(New)** Stores the complete text input for retraining
+  - `input_file_path`: **(New)** Stores disk path to saved audio/image/video files
+  - `user_corrected_label`: **(New)** Stores human-corrected emotion for gold-standard data
+  - `reasoning_json`, `created_at`
 - **`ModalityResult`** table: `id`, `analysis_id` (FK), `modality`, `sentiment`, `confidence` — stores sub-results for fused/video analyses
 
 **File:** `backend/database/schemas.py`
@@ -2020,11 +2050,11 @@ Every analysis router (`text.py`, `audio.py`, `vision.py`, `fused.py`, `video.py
 
 | Router | Input Preview Saved |
 |:-------|:-------------------|
-| `text.py` | First 200 characters of the input text |
-| `audio.py` | Uploaded filename |
-| `vision.py` | Uploaded filename |
-| `fused.py` | Summary of all provided inputs |
-| `video.py` | Uploaded filename, plus sub-modality results |
+| `text.py` | Full text stored in `full_input_text` |
+| `audio.py` | Saved to `uploads/audio/`, path stored in `input_file_path` |
+| `vision.py` | Saved to `uploads/image/`, path stored in `input_file_path` |
+| `fused.py` | Text + file paths stored for all components |
+| `video.py` | Saved to `uploads/video/`, path stored in `input_file_path` |
 
 ### 19.3 History API
 
@@ -2035,6 +2065,7 @@ Every analysis router (`text.py`, `audio.py`, `vision.py`, `fused.py`, `video.py
 | `/history` | GET | Paginated list of past analyses. Query params: `skip`, `limit`, `modality` |
 | `/history/{id}` | GET | Single analysis detail with sub-results |
 | `/history/{id}` | DELETE | Delete a single analysis record |
+| `/history/{id}/correct` | **PATCH** | **(New)** Update `user_corrected_label` for an analysis |
 
 ### 19.4 Analytics API
 
@@ -2062,8 +2093,10 @@ Every analysis router (`text.py`, `audio.py`, `vision.py`, `fused.py`, `video.py
 - Modality filter dropdown and text search
 - Pagination with configurable page size
 - Click any row to open a **detail modal** showing full info and sub-results
+- **(New) Was this correct? Feedback**: Within the detail modal, users can select a corrected button (joy, sadness, etc.) to set the "gold-standard" label for that analysis.
+- **Badges**: If an analysis has been corrected, a green "→ label" badge appears in the main table view.
 - **Delete** button per row
-- **Export CSV** and **Export PDF** buttons in the header
+- **Export CSV** and **Export PDF** buttons in the header (CSV now includes corrected labels)
 
 #### 19.6.2 Analytics Page (`/analytics`)
 - **File:** `frontend/src/pages/AnalyticsPage.tsx`

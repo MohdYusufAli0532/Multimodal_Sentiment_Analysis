@@ -32,7 +32,7 @@ The backend serves as the inference engine and exposes RESTful API endpoints.
 
 1. **Navigate to the corresponding directory:**
    ```bash
-   cd "g:/Final year project/backend"
+   cd backend
    ```
 
 2. **Create a virtual environment (Recommended):**
@@ -72,7 +72,7 @@ The frontend provides the interactive User Interface built with React, Vite, and
 
 2. **Navigate to the frontend directory:**
    ```bash
-   cd "g:/Final year project/frontend"
+   cd frontend
    ```
 
 3. **Install the Node.js dependencies:**
@@ -92,10 +92,10 @@ The frontend provides the interactive User Interface built with React, Vite, and
 
 ## 🧠 Models Used
 This project uses advanced deep learning models for multimodal sentiment analysis:
-- **Text (English):** RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`)
-- **Text (Hindi):** Fine-tuned `l3cube-pune/hindi-bert-v2` trained on a custom combined dataset of Amazon Reviews and the Kaggle Hindi Emotion dataset (`praths71018/hindi-sentiment-dataset`, 13 emotions mapped to Positive/Neutral/Negative).
+- **Text (English):** Dual-model hybrid routing. Primary XLM-R + LoRA, falling back to RoBERTa (`cardiffnlp/twitter-roberta-base-sentiment-latest`) for low-confidence English inputs.
+- **Text (Hindi/Hinglish):** Fine-tuned **XLM-RoBERTa + LoRA Adapters** (custom adapter weights in `models_weights/`) for 6-emotion classification (~80% accuracy).
 - **Audio:** Wav2Vec 2.0 (`ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition`)
-- **Vision:** Vision Transformer - ViT (`dima806/facial_emotions_image_detection`)
+- **Vision:** Vision Transformer - ViT (`dima806/facial_emotions_image_detection`) with **Test-Time Augmentation (TTA)**.
 
 For more details on the architecture and models, refer to `models_documentation.md` and `overview.md`.
 
@@ -123,10 +123,18 @@ A core focus of this project was addressing the lack of robust, localized emotio
 - **Fine-Tuning Process**: We fine-tuned the `l3cube-pune/hindi-bert-v2` transformer backbone using the `transformers` library on this custom dataset.
 - **Hardware Optimization**: To facilitate local training under major hardware constraints (an Nvidia RTX 3050 mobile GPU with precisely 4GB of VRAM), we employed heavy VRAM optimization techniques: mixed-precision training (`fp16=True`), strict tokenizer truncation (`MAX_LENGTH=128`), an incredibly small physical batch size of 4, and utilized `gradient_accumulation_steps=4` to safely simulate a larger effective batch size of 16 without triggering CUDA Out-Of-Memory (OOM) errors.
 
-### 4. Implementing Explainable AI (XAI) and Math Unification
-To make the AI decisions deeply transparent to the user, we built Explainability directly into the application's core logic.
-- **Token-Level Attributions**: Within the text output stream on the UI, individual words and subword tokens are distinctly highlighted based on their mathematical weights. Green glows indicate support for the predicted emotion, and red glows represent contradictions over the overall sentiment—with glow intensity tied directly to its impact score.
-- **Math Breakdown Module**: We created an advanced tabular Evidence Panel that breaks down how every active modality (Audio, Vision, Text) unifies its specialized prediction string to a base sentiment. It demonstrates exactly how its internal confidence metric multiplies a predefined backend weight to yield a tangible total percentage contribution score applied to the final Fused output.
+### 5. Live Capture & Recording Pipeline
+Added real-time input capabilities directly in the browser:
+- **Live Video**: Capture frames from webcam or record full video segments.
+- **Audio Recorder**: Record high-quality WAV samples with real-time waveform visualization.
+- **Micro-Animations**: Uses Framer Motion for smooth modal transitions and recording indicators.
+
+### 6. Retraining & User Correction Pipeline
+To facilitate continuous model improvement, we implemented a full feedback loop:
+- **Persistent History**: All analysis metadata and raw inputs are stored in a SQLite database.
+- **Gold-Standard Tagging**: Users can correct model predictions via the UI, storing a `user_corrected_label` for future retraining.
+- **Binary Storage**: Raw audio/image/video files are saved to `backend/uploads/` to create a new, high-quality multimodal training dataset.
+- **Analytics Dashboard**: Comprehensive charts (Pie, Bar, Line) visualizing sentiment trends and modality usage over time.
 
 ---
 

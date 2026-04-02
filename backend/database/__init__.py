@@ -18,10 +18,22 @@ class Base(DeclarativeBase):
 
 
 async def init_db():
-    """Create all tables on startup."""
+    """Create all tables on startup and migrate schema if needed."""
     from database.models import Analysis, ModalityResult  # noqa: F401
+    from sqlalchemy import text as sa_text
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # Migrate existing databases: add new columns if missing
+        migrations = [
+            "ALTER TABLE analyses ADD COLUMN full_input_text TEXT",
+            "ALTER TABLE analyses ADD COLUMN input_file_path VARCHAR(500)",
+            "ALTER TABLE analyses ADD COLUMN user_corrected_label VARCHAR(50)",
+        ]
+        for sql in migrations:
+            try:
+                await conn.execute(sa_text(sql))
+            except Exception:
+                pass  # column already exists
 
 
 async def close_db():

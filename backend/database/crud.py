@@ -19,6 +19,8 @@ async def save_analysis(
     sentiment: str,
     confidence: float,
     input_preview: str = "",
+    full_input_text: str | None = None,
+    input_file_path: str | None = None,
     reasoning: list | None = None,
     sub_results: list[dict] | None = None,
 ) -> Analysis:
@@ -28,6 +30,8 @@ async def save_analysis(
         sentiment=sentiment,
         confidence=confidence,
         input_preview=input_preview[:300],
+        full_input_text=full_input_text,
+        input_file_path=input_file_path,
         reasoning_json=json.dumps(reasoning or []),
     )
     if sub_results:
@@ -78,6 +82,25 @@ async def delete_analysis(db: AsyncSession, analysis_id: int) -> bool:
     result = await db.execute(sa_delete(Analysis).where(Analysis.id == analysis_id))
     await db.commit()
     return result.rowcount > 0
+
+
+# ── Update (label correction) ───────────────────────
+
+VALID_EMOTION_LABELS = {"joy", "sadness", "anger", "fear", "surprise", "disgust"}
+
+async def update_corrected_label(
+    db: AsyncSession,
+    analysis_id: int,
+    correct_label: str,
+) -> Analysis | None:
+    """Set the user-corrected emotion label for gold-standard retraining data."""
+    entry = await get_analysis(db, analysis_id)
+    if not entry:
+        return None
+    entry.user_corrected_label = correct_label
+    await db.commit()
+    await db.refresh(entry)
+    return entry
 
 
 # ── Analytics ────────────────────────────────────────

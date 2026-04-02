@@ -18,7 +18,7 @@ async def export_csv(db: AsyncSession = Depends(get_db)):
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["ID", "Modality", "Sentiment", "Confidence", "Input Preview", "Created At"])
+    writer.writerow(["ID", "Modality", "Sentiment", "Confidence", "Input Preview", "Full Input Text", "Corrected Label", "Created At"])
 
     for a in analyses:
         writer.writerow([
@@ -27,6 +27,8 @@ async def export_csv(db: AsyncSession = Depends(get_db)):
             a.sentiment,
             round(a.confidence, 4),
             a.input_preview,
+            a.full_input_text or "",
+            a.user_corrected_label or "",
             a.created_at.isoformat() if a.created_at else "",
         ])
 

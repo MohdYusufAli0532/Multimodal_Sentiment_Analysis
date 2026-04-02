@@ -8,16 +8,19 @@ import {
   FileDown,
   Clock,
   X,
+  CheckCircle2,
 } from "lucide-react"
 import {
   fetchHistory,
   deleteAnalysis,
+  correctLabel,
   exportCsv,
   exportPdf,
   type AnalysisRecord,
 } from "@/api/client"
 
 const MODALITIES = ["all", "text", "audio", "vision", "fused", "video"]
+const EMOTION_LABELS = ["joy", "sadness", "anger", "fear", "surprise", "disgust"]
 
 const sentimentColor: Record<string, string> = {
   Positive: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
@@ -43,6 +46,8 @@ export default function HistoryPage() {
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(0)
   const [detail, setDetail] = useState<AnalysisRecord | null>(null)
+  const [correcting, setCorrecting] = useState(false)
+  const [correctionSaved, setCorrectionSaved] = useState(false)
   const limit = 20
 
   const load = async () => {
@@ -69,6 +74,23 @@ export default function HistoryPage() {
   const handleDelete = async (id: number) => {
     await deleteAnalysis(id)
     load()
+  }
+
+  const handleCorrection = async (id: number, label: string) => {
+    setCorrecting(true)
+    setCorrectionSaved(false)
+    try {
+      const updated = await correctLabel(id, label)
+      setDetail(updated)
+      // Update the item in the list too
+      setItems((prev) => prev.map((i) => (i.id === id ? updated : i)))
+      setCorrectionSaved(true)
+      setTimeout(() => setCorrectionSaved(false), 2000)
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setCorrecting(false)
+    }
   }
 
   const filtered = search
@@ -185,6 +207,11 @@ export default function HistoryPage() {
                       >
                         {item.sentiment}
                       </span>
+                      {item.user_corrected_label && (
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          → {item.user_corrected_label}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-gray-300 font-mono">
                       {(item.confidence * 100).toFixed(1)}%
@@ -304,6 +331,47 @@ export default function HistoryPage() {
                     </div>
                   </div>
                 )}
+
+                {/* Correction UI */}
+                <div className="mt-4 pt-4 border-t border-white/10">
+                  <div className="flex items-center gap-2 mb-3">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    <span className="text-sm font-medium text-white">Was this correct?</span>
+                    {correctionSaved && (
+                      <motion.span
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="text-xs text-emerald-400 ml-auto"
+                      >
+                        ✓ Saved
+                      </motion.span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {EMOTION_LABELS.map((label) => {
+                      const isSelected = detail.user_corrected_label === label
+                      return (
+                        <button
+                          key={label}
+                          onClick={() => handleCorrection(detail.id, label)}
+                          disabled={correcting}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all border ${
+                            isSelected
+                              ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40 ring-1 ring-emerald-500/30"
+                              : "bg-white/5 text-gray-400 border-white/10 hover:bg-white/10 hover:text-white"
+                          } ${correcting ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {detail.user_corrected_label && (
+                    <p className="text-xs text-gray-500 mt-2">
+                      Corrected label: <span className="text-emerald-400 font-medium">{detail.user_corrected_label}</span>
+                    </p>
+                  )}
+                </div>
               </div>
             </motion.div>
           </motion.div>

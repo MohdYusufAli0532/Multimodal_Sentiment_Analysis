@@ -32,6 +32,7 @@ async def analyze_text(request: TextRequest, db: AsyncSession = Depends(get_db))
             sentiment=sentiment,
             confidence=confidence,
             input_preview=request.text[:200],
+            full_input_text=request.text,
             reasoning=reasoning,
         )
 

@@ -21,11 +21,18 @@ class AnalysisOut(BaseModel):
     sentiment: str
     confidence: float
     input_preview: str
+    full_input_text: Optional[str] = None
+    input_file_path: Optional[str] = None
     reasoning_json: str
+    user_corrected_label: Optional[str] = None
     created_at: datetime
     sub_results: List[SubResultOut] = []
 
     model_config = {"from_attributes": True}
+
+
+class CorrectionRequest(BaseModel):
+    correct_label: str
 
 
 class HistoryResponse(BaseModel):

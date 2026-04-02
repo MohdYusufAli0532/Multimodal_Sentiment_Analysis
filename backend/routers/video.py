@@ -3,6 +3,8 @@ from pydantic import BaseModel
 from typing import List, Dict, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 import logging
+import os
+import uuid
 
 from src.models.text_model import predict_text_sentiment
 from src.models.audio_model import predict_audio_sentiment
@@ -18,6 +20,9 @@ from database import crud
 
 router = APIRouter(prefix="/analyze", tags=["Video Max Fusion"])
 logger = logging.getLogger(__name__)
+
+UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads", "video")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 class ModalityResult(BaseModel):
     sentiment: str
@@ -133,12 +138,20 @@ async def analyze_video(file: UploadFile = File(...), db: AsyncSession = Depends
                 "confidence": result.confidence,
             })
 
+        # Save uploaded file for retraining
+        ext = os.path.splitext(file.filename or "video.mp4")[1] or ".mp4"
+        saved_name = f"{uuid.uuid4().hex}{ext}"
+        saved_path = os.path.join(UPLOAD_DIR, saved_name)
+        with open(saved_path, "wb") as f:
+            f.write(video_bytes)
+
         await crud.save_analysis(
             db,
             modality="video",
             sentiment=final_sentiment,
             confidence=final_confidence,
             input_preview=file.filename or "video_upload",
+            input_file_path=saved_path,
             reasoning=math_breakdown,
             sub_results=sub_results if sub_results else None,
         )

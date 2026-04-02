@@ -9,6 +9,19 @@ TEXT_MODEL_CONFIG = {
     ]
 }
 
+# English Fallback Model Configuration (3-class sentiment for English text)
+ENGLISH_FALLBACK_MODEL_CONFIG = {
+    "model_name": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+    "confidence_threshold": 0.65,  # Primary model must beat this on English text
+    "labels": ["Negative", "Neutral", "Positive"],
+    # Secondary mapping: convert 3-class → 6-emotion so frontend sees uniform labels
+    "label_to_emotion": {
+        "Positive": "joy",
+        "Negative": "sadness",
+        "Neutral": "surprise",
+    },
+}
+
 # Audio Model Configuration
 AUDIO_MODEL_CONFIG = {
     "model_name": "ehcalabres/wav2vec2-lg-xlsr-en-speech-emotion-recognition",
@@ -22,6 +35,21 @@ VISION_MODEL_CONFIG = {
     "image_size": 224,
     "normalize_mean": [0.5, 0.5, 0.5], # ViT usually uses 0.5 mean/std or ImageNet
     "normalize_std": [0.5, 0.5, 0.5]
+}
+
+# Face Detection Configuration
+FACE_DETECTION_CONFIG = {
+    "mediapipe_confidence": 0.5,   # MediaPipe min detection confidence
+    "face_padding": 0.20,          # 20% padding around detected face (preserves forehead/chin)
+    "clahe_clip_limit": 2.0,       # CLAHE contrast enhancement clip limit
+    "clahe_grid_size": (8, 8),     # CLAHE tile grid size
+}
+
+# Test-Time Augmentation Configuration
+TTA_CONFIG = {
+    "enabled": True,               # Toggle TTA on/off
+    "brightness_delta": 0.10,      # ±10% brightness variation
+    "horizontal_flip": True,       # Include horizontal flip
 }
 
 # Image Preprocessing Configuration

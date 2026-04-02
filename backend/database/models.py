@@ -1,7 +1,7 @@
 """
 SQLAlchemy ORM models for persisting analysis results.
 """
-from sqlalchemy import Column, Integer, String, Float, Text, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, Float, Text, DateTime, ForeignKey, LargeBinary
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from database import Base
@@ -15,7 +15,10 @@ class Analysis(Base):
     sentiment = Column(String(50), nullable=False, index=True)
     confidence = Column(Float, nullable=False)
     input_preview = Column(String(300), default="")                 # first N chars of input or filename
+    full_input_text = Column(Text, nullable=True)                   # complete input text (for retraining)
+    input_file_path = Column(String(500), nullable=True)            # saved file path for audio/image/video inputs
     reasoning_json = Column(Text, default="[]")                     # JSON string of reasoning / math_breakdown
+    user_corrected_label = Column(String(50), nullable=True)        # human-corrected sentiment for gold-standard data
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
     # One-to-many: fused / video analyses store per-modality sub-results

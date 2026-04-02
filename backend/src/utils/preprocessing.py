@@ -8,7 +8,7 @@ import logging
 from typing import List, Optional, Tuple, Union, Any
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageOps, ImageEnhance
     import numpy as np
     PIL_AVAILABLE = True
 except ImportError:
@@ -19,6 +19,7 @@ except ImportError:
 from src.config.settings import (
     IMAGE_TRANSFORMS,
     AUDIO_MODEL_CONFIG,
+    FACE_DETECTION_CONFIG,
 )
 
 # Add torch import for audio preprocessing
@@ -32,15 +33,135 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+# ---------------------------------------------------------------------------
+#  Face Detection Backends
+# ---------------------------------------------------------------------------
+
+def _detect_face_mediapipe(img_rgb: 'np.ndarray') -> Optional[Tuple[int, int, int, int]]:
+    """
+    Detect the most prominent face using MediaPipe Face Detection.
+
+    Returns (x, y, w, h) of the bounding box or None.
+    """
+    try:
+        import mediapipe as mp
+
+        mp_face = mp.solutions.face_detection
+        with mp_face.FaceDetection(
+            model_selection=1,  # 1 = full-range model (better for varied distances)
+            min_detection_confidence=FACE_DETECTION_CONFIG["mediapipe_confidence"],
+        ) as face_detection:
+            results = face_detection.process(img_rgb)
+
+            if not results.detections:
+                return None
+
+            # Pick the detection with the highest score
+            best = max(results.detections, key=lambda d: d.score[0])
+            bbox = best.location_data.relative_bounding_box
+            h_img, w_img = img_rgb.shape[:2]
+
+            x = int(bbox.xmin * w_img)
+            y = int(bbox.ymin * h_img)
+            w = int(bbox.width * w_img)
+            h = int(bbox.height * h_img)
+            return (x, y, w, h)
+
+    except ImportError:
+        logger.warning("MediaPipe not installed. Skipping MediaPipe face detection.")
+        return None
+    except Exception as e:
+        logger.warning(f"MediaPipe face detection error: {e}")
+        return None
+
+
+def _detect_face_haar(gray: 'np.ndarray') -> Optional[Tuple[int, int, int, int]]:
+    """
+    Fallback face detection using OpenCV Haar cascade.
+
+    Returns (x, y, w, h) of the largest face or None.
+    """
+    try:
+        import cv2
+
+        face_cascade = cv2.CascadeClassifier(
+            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        )
+        faces = face_cascade.detectMultiScale(
+            gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30)
+        )
+        if len(faces) == 0:
+            return None
+        # Largest face
+        x, y, w, h = max(faces, key=lambda r: r[2] * r[3])
+        return (int(x), int(y), int(w), int(h))
+
+    except Exception as e:
+        logger.warning(f"Haar cascade detection error: {e}")
+        return None
+
+
+# ---------------------------------------------------------------------------
+#  Image Enhancement Helpers
+# ---------------------------------------------------------------------------
+
+def _apply_clahe(img_bgr: 'np.ndarray') -> 'np.ndarray':
+    """Apply CLAHE (Contrast Limited Adaptive Histogram Equalization) to normalise lighting."""
+    try:
+        import cv2
+
+        lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB)
+        l_channel, a, b = cv2.split(lab)
+        clahe = cv2.createCLAHE(
+            clipLimit=FACE_DETECTION_CONFIG["clahe_clip_limit"],
+            tileGridSize=FACE_DETECTION_CONFIG["clahe_grid_size"],
+        )
+        l_channel = clahe.apply(l_channel)
+        lab = cv2.merge([l_channel, a, b])
+        return cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+    except Exception:
+        return img_bgr  # return unmodified on failure
+
+
+def _square_pad_and_resize(img_rgb: 'np.ndarray', target_size: int) -> 'np.ndarray':
+    """
+    Pad the image to a square (preserving aspect ratio) then resize.
+    Uses reflection padding for a more natural look at the borders.
+    """
+    import cv2
+
+    h, w = img_rgb.shape[:2]
+    if h == w:
+        return cv2.resize(img_rgb, (target_size, target_size), interpolation=cv2.INTER_LANCZOS4)
+
+    diff = abs(h - w)
+    pad1, pad2 = diff // 2, diff - diff // 2
+
+    if h > w:
+        # pad width
+        padded = cv2.copyMakeBorder(img_rgb, 0, 0, pad1, pad2, cv2.BORDER_REFLECT_101)
+    else:
+        # pad height
+        padded = cv2.copyMakeBorder(img_rgb, pad1, pad2, 0, 0, cv2.BORDER_REFLECT_101)
+
+    return cv2.resize(padded, (target_size, target_size), interpolation=cv2.INTER_LANCZOS4)
+
+
+# ---------------------------------------------------------------------------
+#  Main Entry Point
+# ---------------------------------------------------------------------------
+
 def detect_and_preprocess_face(
-    image: Union['Image.Image', 'np.ndarray', Any], crop_tightness: float = 0.05
+    image: Union['Image.Image', 'np.ndarray', Any], crop_tightness: float = None
 ) -> Optional['Image.Image']:
     """
-    Detect face in image, crop to face region, convert to grayscale, and resize.
+    Detect face in image, crop with generous padding, enhance, and resize.
+
+    Detection chain: MediaPipe → Haar cascade → centre-crop fallback.
 
     Args:
         image: Input image (PIL Image or numpy array)
-        crop_tightness: Padding around face (0.0 = no padding, 0.3 = 30% padding)
+        crop_tightness: Override padding around face. If None, uses config default.
 
     Returns:
         Preprocessed PIL Image or None if preprocessing fails
@@ -49,71 +170,65 @@ def detect_and_preprocess_face(
         logger.error("PIL (Pillow) not available. Cannot process images.")
         return None
 
+    padding = crop_tightness if crop_tightness is not None else FACE_DETECTION_CONFIG["face_padding"]
+
     try:
         import cv2
 
-        # Convert PIL image to OpenCV format
+        # --- Convert to OpenCV BGR ---
         if isinstance(image, Image.Image):
-            img_array = np.array(image)
-            # Convert RGB to BGR for OpenCV
-            if len(img_array.shape) == 3:
-                img_array = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
+            img_array = np.array(image.convert("RGB"))
+            img_bgr = cv2.cvtColor(img_array, cv2.COLOR_RGB2BGR)
+        elif isinstance(image, np.ndarray):
+            img_bgr = image.copy()
+            # Ensure 3-channel
+            if len(img_bgr.shape) == 2:
+                img_bgr = cv2.cvtColor(img_bgr, cv2.COLOR_GRAY2BGR)
         else:
-            img_array = image
-
-        # Load face detection cascade
-        # Use relative path or ensure opencv-python-headless provides it, 
-        # usually cv2.data.haarcascades isolates this.
-        face_cascade = cv2.CascadeClassifier(
-            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-        )
-
-        # Convert to grayscale for face detection
-        gray = cv2.cvtColor(img_array, cv2.COLOR_BGR2GRAY)
-
-        # Detect faces
-        faces = face_cascade.detectMultiScale(
-            gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30)
-        )
-
-        if len(faces) == 0:
-            logger.warning("No face detected in the image. Using center crop instead.")
+            logger.error(f"Unsupported image type: {type(image)}")
             return _fallback_preprocessing(image)
 
-        # Get the largest face (assuming it's the main subject)
-        x, y, w, h = max(faces, key=lambda rect: rect[2] * rect[3])
+        # --- Prepare variants for detectors ---
+        img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
 
-        # Add padding around the face based on user preference
-        padding_x = int(w * crop_tightness)
-        padding_y = int(h * crop_tightness)
+        # --- Tier 1: MediaPipe ---
+        bbox = _detect_face_mediapipe(img_rgb)
 
-        # Ensure we don't go out of bounds
+        # --- Tier 2: Haar cascade ---
+        if bbox is None:
+            logger.info("MediaPipe missed face, trying Haar cascade fallback…")
+            bbox = _detect_face_haar(gray)
+
+        # --- Tier 3: Centre-crop fallback ---
+        if bbox is None:
+            logger.warning("No face detected by any detector. Using centre-crop fallback.")
+            return _fallback_preprocessing(image)
+
+        x, y, w, h = bbox
+
+        # --- Add padding ---
+        padding_x = int(w * padding)
+        padding_y = int(h * padding)
+
         x1 = max(0, x - padding_x)
         y1 = max(0, y - padding_y)
-        x2 = min(img_array.shape[1], x + w + padding_x)
-        y2 = min(img_array.shape[0], y + h + padding_y)
+        x2 = min(img_bgr.shape[1], x + w + padding_x)
+        y2 = min(img_bgr.shape[0], y + h + padding_y)
 
-        # Crop to face region
-        face_crop = img_array[y1:y2, x1:x2]
+        face_crop_bgr = img_bgr[y1:y2, x1:x2]
 
-        # Convert BGR to RGB first
-        face_crop_rgb = cv2.cvtColor(face_crop, cv2.COLOR_BGR2RGB)
+        # --- Histogram equalization (CLAHE) ---
+        face_crop_bgr = _apply_clahe(face_crop_bgr)
 
-        # Convert to grayscale if model expects it, but ViT expects RGB usually.
-        # Reference converted to grayscale then back to RGB. 
-        # For dima806/facial_emotions_image_detection (ViT), it's trained on RGB images (ImageNet pretraining).
-        # But checking model card, it might be fine with RGB.
-        # Let's keep it RGB for now.
-        
-        # Resize to target size
+        # --- Convert to RGB ---
+        face_crop_rgb = cv2.cvtColor(face_crop_bgr, cv2.COLOR_BGR2RGB)
+
+        # --- Square-pad and resize ---
         target_size = IMAGE_TRANSFORMS["resize"]
-        face_resized = cv2.resize(
-            face_crop_rgb, (target_size, target_size), interpolation=cv2.INTER_AREA
-        )
+        face_resized = _square_pad_and_resize(face_crop_rgb, target_size)
 
-        # Convert back to PIL Image
-        face_pil = Image.fromarray(face_resized)
-        return face_pil
+        return Image.fromarray(face_resized)
 
     except ImportError:
         logger.error(
@@ -121,17 +236,25 @@ def detect_and_preprocess_face(
         )
         return _fallback_preprocessing(image)
     except Exception as e:
-        logger.error(f"Error in face detection: {str(e)}")
+        logger.error(f"Error in face detection pipeline: {str(e)}")
         return _fallback_preprocessing(image)
 
 
 def _fallback_preprocessing(
     image: Union['Image.Image', 'np.ndarray', Any],
 ) -> Optional['Image.Image']:
-    """Fallback preprocessing when face detection fails."""
+    """Fallback preprocessing when face detection fails — centre-crop to square."""
     try:
+        if isinstance(image, np.ndarray):
+            image = Image.fromarray(image)
         if isinstance(image, Image.Image):
             rgb_pil = image.convert("RGB")
+            # Centre-crop to square
+            w, h = rgb_pil.size
+            short = min(w, h)
+            left = (w - short) // 2
+            top = (h - short) // 2
+            rgb_pil = rgb_pil.crop((left, top, left + short, top + short))
             target_size = IMAGE_TRANSFORMS["resize"]
             resized = rgb_pil.resize(
                 (target_size, target_size), Image.Resampling.LANCZOS
